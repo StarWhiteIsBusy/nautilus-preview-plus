@@ -156,6 +156,7 @@ static void qv_video_update_view (QvSession *s);
 static void qv_clamp_pan (double *px, double *py, double vw, double vh, double cw, double ch);
 static void qv_navigate (QvSession *s, int delta);
 static GtkWindow *qv_find_active_nautilus_window (void);
+static gboolean qv_is_disabled (void);
 
 /* ------------------------------------------------------------------------- */
 /* Helpers                                                                   */
@@ -2932,6 +2933,12 @@ qv_dbus_method_call (GDBusConnection *conn,
                      gpointer user_data)
 {
     (void) conn; (void) sender; (void) object_path; (void) user_data;
+
+    if (qv_is_disabled ()) {
+        g_dbus_method_invocation_return_dbus_error (
+            invocation, "org.freedesktop.DBus.Error.ServiceUnknown", "QuickView is disabled");
+        return;
+    }
 
     if (strcmp (method_name, "ShowFile") == 0) {
         const char *uri = NULL;

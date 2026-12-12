@@ -25,6 +25,29 @@
 
 ---
 
+## 依赖说明
+
+编译与运行需要以下系统组件（主流桌面通常已自带大部分）：
+
+- **构建工具**：`gcc`、`make`、`pkg-config`
+- **基础与界面**：`nautilus`（`libnautilus-extension-4`）、`gtk4`、`libadwaita-1`
+- **文档与媒体**：`poppler-glib`、`md4c`、`ffmpeg`（`libavformat` / `libavcodec` / `libavutil` / `libswscale` / `libswresample`）、`libpulse`（`libpulse-simple`）、`python3`
+
+各发行版安装依赖参考：
+
+```bash
+# Arch / CachyOS
+sudo pacman -S --needed base-devel pkgconf gtk4 libadwaita poppler-glib nautilus ffmpeg libpulse md4c python
+
+# Debian / Ubuntu
+sudo apt install build-essential pkg-config libgtk-4-dev libadwaita-1-dev libpoppler-glib-dev libnautilus-extension-dev libavformat-dev libavcodec-dev libavutil-dev libswscale-dev libswresample-dev libpulse-dev libmd4c-dev python3
+
+# Fedora
+sudo dnf install gcc make pkgconf-pkg-config gtk4-devel libadwaita-devel poppler-glib-devel nautilus-devel ffmpeg-free-devel pulseaudio-libs-devel md4c-devel python3
+```
+
+---
+
 ## 安装、控制与卸载
 
 ### 一键安装（curl）
