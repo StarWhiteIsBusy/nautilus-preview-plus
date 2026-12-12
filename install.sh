@@ -33,63 +33,99 @@ show_progress() {
     fi
 }
 
-# 1. Check build tools
-missing_tools=()
-for cmd in gcc make pkg-config python3 gdbus nautilus; do
-    if ! command -v "$cmd" >/dev/null 2>&1; then
-        missing_tools+=("$cmd")
+check_deps() {
+    missing_tools=()
+    for cmd in gcc make pkg-config python3 gdbus nautilus; do
+        if ! command -v "$cmd" >/dev/null 2>&1; then
+            missing_tools+=("$cmd")
+        fi
+    done
+
+    required_pkgs=(
+        gtk4
+        libadwaita-1
+        poppler-glib
+        libnautilus-extension-4
+        libavformat
+        libavcodec
+        libavutil
+        libswscale
+        libswresample
+        libpulse-simple
+    )
+    missing_pkgs=()
+    if command -v pkg-config >/dev/null 2>&1; then
+        for pkg in "${required_pkgs[@]}"; do
+            if ! pkg-config --exists "$pkg" 2>/dev/null; then
+                missing_pkgs+=("$pkg")
+            fi
+        done
+    else
+        missing_pkgs=("${required_pkgs[@]}")
     fi
-done
-if ((${#missing_tools[@]} > 0)); then
-    echo "[ERROR] 缺少基础命令/工具: ${missing_tools[*]}"
-    echo "参考安装命令 (Arch/CachyOS): sudo pacman -S --needed base-devel pkgconf python nautilus"
-    exit 1
-fi
 
-# 2. Check pkg-config libraries
-required_pkgs=(
-    gtk4
-    libadwaita-1
-    poppler-glib
-    libnautilus-extension-4
-    libavformat
-    libavcodec
-    libavutil
-    libswscale
-    libswresample
-    libpulse-simple
-)
-missing_pkgs=()
-for pkg in "${required_pkgs[@]}"; do
-    if ! pkg-config --exists "$pkg" 2>/dev/null; then
-        missing_pkgs+=("$pkg")
+    local has_md4c=true
+    if [[ ! -f /usr/include/md4c.h ]] && ! pkg-config --exists md4c 2>/dev/null; then
+        has_md4c=false
     fi
-done
+    if ! ldconfig -p 2>/dev/null | grep -q 'libmd4c\.so' && [[ ! -e /usr/lib/libmd4c.so ]] && [[ ! -e /usr/lib64/libmd4c.so ]]; then
+        has_md4c=false
+    fi
+    if [[ "$has_md4c" == false ]]; then
+        missing_pkgs+=("md4c")
+    fi
+}
 
-has_md4c=true
-if [[ ! -f /usr/include/md4c.h ]] && ! pkg-config --exists md4c 2>/dev/null; then
-    has_md4c=false
-fi
-if ! ldconfig -p 2>/dev/null | grep -q 'libmd4c\.so' && [[ ! -e /usr/lib/libmd4c.so ]] && [[ ! -e /usr/lib64/libmd4c.so ]]; then
-    has_md4c=false
-fi
-if [[ "$has_md4c" == false ]]; then
-    missing_pkgs+=("md4c")
+install_missing_deps() {
+    if command -v pacman >/dev/null 2>&1; then
+        sudo pacman -S --needed base-devel pkgconf gtk4 libadwaita poppler-glib nautilus ffmpeg libpulse md4c python
+    elif command -v apt-get >/dev/null 2>&1; then
+        sudo apt-get update
+        sudo apt-get install -y build-essential pkg-config libgtk-4-dev libadwaita-1-dev libpoppler-glib-dev libnautilus-extension-dev libavformat-dev libavcodec-dev libavutil-dev libswscale-dev libswresample-dev libpulse-dev libmd4c-dev python3
+    elif command -v dnf >/dev/null 2>&1; then
+        sudo dnf install -y gcc make pkgconf-pkg-config gtk4-devel libadwaita-devel poppler-glib-devel nautilus-devel ffmpeg-free-devel pulseaudio-libs-devel md4c-devel python3
+    else
+        echo "[ERROR] 未识别的包管理器，请手动安装上述缺失依赖后重试。"
+        exit 1
+    fi
+}
+
+echo "[INFO] 正在检查系统依赖..."
+check_deps
+
+if ((${#missing_tools[@]} > 0 || ${#missing_pkgs[@]} > 0)); then
+    ((${#missing_tools[@]} > 0)) && echo "[WARN] 缺少基础工具: ${missing_tools[*]}"
+    ((${#missing_pkgs[@]} > 0)) && echo "[WARN] 缺少开发/运行库: ${missing_pkgs[*]}"
+
+    if [[ "${1:-}" == "--check-only" ]]; then
+        exit 1
+    fi
+
+    read -r -p "检测到缺少依赖，是否自动安装缺失的系统依赖？[y/N]: " ans_dep
+    if [[ "$ans_dep" =~ ^[Yy]$ ]]; then
+        install_missing_deps
+        check_deps
+        if ((${#missing_tools[@]} > 0 || ${#missing_pkgs[@]} > 0)); then
+            echo "[ERROR] 仍有未满足的依赖: ${missing_tools[*]} ${missing_pkgs[*]}"
+            exit 1
+        fi
+    else
+        echo "已取消安装。"
+        exit 1
+    fi
 fi
 
-if ((${#missing_pkgs[@]} > 0)); then
-    echo "[ERROR] 缺少以下编译/运行依赖库: ${missing_pkgs[*]}"
-    echo ""
-    echo "参考安装命令："
-    echo "  Arch / CachyOS:  sudo pacman -S --needed gtk4 libadwaita poppler-glib nautilus ffmpeg libpulse md4c"
-    echo "  Debian / Ubuntu: sudo apt install libgtk-4-dev libadwaita-1-dev libpoppler-glib-dev libnautilus-extension-dev libavformat-dev libavcodec-dev libavutil-dev libswscale-dev libswresample-dev libpulse-dev libmd4c-dev"
-    echo "  Fedora:          sudo dnf install gtk4-devel libadwaita-devel poppler-glib-devel nautilus-devel ffmpeg-free-devel pulseaudio-libs-devel md4c-devel"
-    exit 1
-fi
-
+echo "[OK] 所有依赖检查通过。"
 if [[ "${1:-}" == "--check-only" ]]; then
-    echo "[OK] 所有依赖检查通过。"
     exit 0
+fi
+
+if [[ "${1:-}" != "-y" && "${1:-}" != "--yes" ]]; then
+    read -r -p "是否立即编译并安装 Nautilus Preview Plus？[Y/n]: " ans_inst
+    if [[ -n "$ans_inst" && ! "$ans_inst" =~ ^[Yy]$ ]]; then
+        echo "已取消安装。"
+        exit 0
+    fi
 fi
 
 sudo -v
