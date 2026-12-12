@@ -25,17 +25,26 @@
 
 ---
 
-## 安装与卸载
+## 安装、控制与卸载
 
 ### 一键安装（curl）
 ```bash
 curl -fsSL https://github.com/StarWhiteIsBusy/nautilus-preview-plus/archive/refs/heads/main.tar.gz | tar -xz -C /tmp && bash /tmp/nautilus-preview-plus-main/install.sh
 ```
 
-### 一键卸载（curl）
+### 终端控制命令 `npp`
+安装完成后会注册终端命令 `npp`（安装至 `~/.local/bin/npp`）：
+
 ```bash
-curl -fsSL https://raw.githubusercontent.com/StarWhiteIsBusy/nautilus-preview-plus/main/uninstall.sh | bash
+npp               # 显示帮助信息
+npp -help         # 显示帮助信息
+npp -open         # 启动 / 启用预览插件（运行中则提示 reboot now 并重启生效）
+npp -close        # 关闭 / 禁用预览插件（已关闭则提示 already closed）
+npp -uninstall    # 卸载插件（保留所有系统共用组件）
 ```
+
+- 所有安装、启动、关闭、卸载操作均带有动态进度条，并在下方实时显示当前修改的文件路径，完成后输出 `succeed`。
+- 若输入无效参数，会提示：`no code there, press  npp -help for help`。
 
 ### 本地源码安装与卸载
 ```bash

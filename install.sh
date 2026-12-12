@@ -6,6 +6,32 @@ SO_NAME="libnautilus-quickview.so"
 EXT_DIR="/usr/lib/nautilus/extensions-4"
 DBUS_DIR="$HOME/.local/share/dbus-1/services"
 DBUS_SERVICE="$DBUS_DIR/org.gnome.NautilusPreviewer.service"
+BIN_DIR="$HOME/.local/bin"
+CFG_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/nautilus-preview-plus"
+
+_pb_init=false
+show_progress() {
+    local pct="$1"
+    local file="$2"
+    local width=28
+    local filled=$(( pct * width / 100 ))
+    local empty=$(( width - filled ))
+    local bar=""
+    local i
+    for ((i = 0; i < filled; i++)); do bar+="█"; done
+    for ((i = 0; i < empty; i++)); do bar+="░"; done
+
+    if [[ -t 1 ]]; then
+        if [[ "$_pb_init" == true ]]; then
+            printf "\033[2A"
+        fi
+        _pb_init=true
+        printf "\r\033[K[%s] %3d%%\n" "$bar" "$pct"
+        printf "\r\033[K当前文件: %s\n" "$file"
+    else
+        printf "[%s] %3d%% - %s\n" "$bar" "$pct" "$file"
+    fi
+}
 
 # 1. Check build tools
 missing_tools=()
@@ -14,11 +40,9 @@ for cmd in gcc make pkg-config python3 gdbus nautilus; do
         missing_tools+=("$cmd")
     fi
 done
-
 if ((${#missing_tools[@]} > 0)); then
     echo "[ERROR] 缺少基础命令/工具: ${missing_tools[*]}"
-    echo "请先安装后再运行安装脚本，例如 (Arch/CachyOS):"
-    echo "  sudo pacman -S --needed base-devel pkgconf python nautilus"
+    echo "参考安装命令 (Arch/CachyOS): sudo pacman -S --needed base-devel pkgconf python nautilus"
     exit 1
 fi
 
@@ -42,7 +66,6 @@ for pkg in "${required_pkgs[@]}"; do
     fi
 done
 
-# 3. Check md4c header & library
 has_md4c=true
 if [[ ! -f /usr/include/md4c.h ]] && ! pkg-config --exists md4c 2>/dev/null; then
     has_md4c=false
@@ -64,19 +87,17 @@ if ((${#missing_pkgs[@]} > 0)); then
     exit 1
 fi
 
-echo "[OK] 所有依赖检查通过。"
-
-# Support --check-only mode for dry-run verification
 if [[ "${1:-}" == "--check-only" ]]; then
+    echo "[OK] 所有依赖检查通过。"
     exit 0
 fi
 
-# 4. Build shared library
-echo "[INFO] 正在编译 $SO_NAME ..."
-make -C "$PROJECT_DIR" clean >/dev/null 2>&1 || true
-make -C "$PROJECT_DIR"
+sudo -v
 
-# 5. Install extension to Nautilus extensions-4 directory
+show_progress 15 "$PROJECT_DIR/Makefile"
+make -C "$PROJECT_DIR" clean >/dev/null 2>&1 || true
+make -C "$PROJECT_DIR" >/dev/null
+
 if [[ ! -d "$EXT_DIR" ]]; then
     if [[ -d /usr/lib64/nautilus/extensions-4 ]]; then
         EXT_DIR="/usr/lib64/nautilus/extensions-4"
@@ -85,26 +106,31 @@ if [[ ! -d "$EXT_DIR" ]]; then
     fi
 fi
 
-echo "[INFO] 安装扩展到 $EXT_DIR/$SO_NAME (需要 sudo 权限)..."
+show_progress 45 "$EXT_DIR/$SO_NAME"
 sudo install -m 755 "$PROJECT_DIR/$SO_NAME" "$EXT_DIR/$SO_NAME"
 
-# 6. Register D-Bus activatable placeholder so Nautilus enables Space shortcut
+show_progress 65 "$BIN_DIR/npp"
+mkdir -p "$BIN_DIR" "$CFG_DIR"
+rm -f "$CFG_DIR/disabled"
+install -m 755 "$PROJECT_DIR/src/npp" "$BIN_DIR/npp"
+
+show_progress 80 "$DBUS_SERVICE"
 mkdir -p "$DBUS_DIR"
 cat > "$DBUS_SERVICE" <<'EOF'
 [D-BUS Service]
 Name=org.gnome.NautilusPreviewer
 Exec=/usr/bin/true
 EOF
-
-# Stop any leftover standalone Python previewer if present
 pkill -f '^python3 .*nautilus-quickview' 2>/dev/null || true
-
 gdbus call --session --dest org.freedesktop.DBus --object-path /org/freedesktop/DBus \
     --method org.freedesktop.DBus.ReloadConfig >/dev/null 2>&1 || true
 
-# 7. Restart Nautilus to load the extension
+show_progress 95 "/usr/bin/nautilus (重启应用)"
 nautilus -q >/dev/null 2>&1 || true
 
-echo ""
-echo "[DONE] Nautilus Preview Plus 安装完成！"
-echo "请重新打开 Nautilus，选中任意文件按 Space 或右键选择「快速预览 (QuickView)」即可使用。"
+show_progress 100 "$BIN_DIR/npp"
+echo "succeed"
+
+if [[ ":$PATH:" != *":$BIN_DIR:"* ]]; then
+    echo "提示: $BIN_DIR 当前不在 PATH 中，可将 export PATH=\"\$HOME/.local/bin:\$PATH\" 加入 ~/.bashrc 或 ~/.zshrc。"
+fi

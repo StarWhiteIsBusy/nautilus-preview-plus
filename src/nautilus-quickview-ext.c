@@ -3030,10 +3030,21 @@ qv_on_menu_activate (NautilusMenuItem *item, gpointer user_data)
     }
 }
 
+static gboolean
+qv_is_disabled (void)
+{
+    char *flag = g_build_filename (g_get_user_config_dir (), "nautilus-preview-plus", "disabled", NULL);
+    gboolean dis = g_file_test (flag, G_FILE_TEST_EXISTS);
+    g_free (flag);
+    return dis;
+}
+
 static GList *
 qv_get_file_items (NautilusMenuProvider *provider, GList *files)
 {
     (void) provider;
+    if (qv_is_disabled ())
+        return NULL;
     if (!files || files->next != NULL)
         return NULL;
 
@@ -3075,7 +3086,7 @@ nautilus_module_initialize (GTypeModule *module)
     qv_ext_register_type (module);
     qv_type_list[0] = QV_TYPE_EXT;
 
-    if (g_bus_owner_id == 0) {
+    if (!qv_is_disabled () && g_bus_owner_id == 0) {
         g_bus_owner_id = g_bus_own_name (
             G_BUS_TYPE_SESSION,
             QV_DBUS_NAME,

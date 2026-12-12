@@ -1,0 +1,166 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+SO_NAME="libnautilus-quickview.so"
+CFG_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/nautilus-preview-plus"
+DISABLED_FLAG="$CFG_DIR/disabled"
+DBUS_DIR="$HOME/.local/share/dbus-1/services"
+DBUS_SERVICE="$DBUS_DIR/org.gnome.NautilusPreviewer.service"
+BIN_PATH="$HOME/.local/bin/npp"
+
+# Dynamic 2-line progress bar: line 1 = bar + %, line 2 = current file
+_pb_init=false
+show_progress() {
+    local pct="$1"
+    local file="$2"
+    local width=28
+    local filled=$(( pct * width / 100 ))
+    local empty=$(( width - filled ))
+    local bar=""
+    local i
+    for ((i = 0; i < filled; i++)); do bar+="█"; done
+    for ((i = 0; i < empty; i++)); do bar+="░"; done
+
+    if [[ -t 1 ]]; then
+        if [[ "$_pb_init" == true ]]; then
+            printf "\033[2A"
+        fi
+        _pb_init=true
+        printf "\r\033[K[%s] %3d%%\n" "$bar" "$pct"
+        printf "\r\033[K当前文件: %s\n" "$file"
+    else
+        printf "[%s] %3d%% - %s\n" "$bar" "$pct" "$file"
+    fi
+}
+
+print_help() {
+    cat <<'EOF'
+npp - nautilus预览增强组件 (Nautilus Preview Plus) 控制命令
+
+用法:
+  npp               显示此帮助信息
+  npp -help         显示此帮助信息
+  npp -open         启动 / 启用预览插件（若已在运行则重启生效）
+  npp -close        关闭 / 禁用预览插件
+  npp -uninstall    卸载插件（仅移除本插件文件，保留系统共用组件）
+EOF
+}
+
+is_installed() {
+    [[ -f "/usr/lib/nautilus/extensions-4/$SO_NAME" ]] || [[ -f "/usr/lib64/nautilus/extensions-4/$SO_NAME" ]]
+}
+
+do_open() {
+    if ! is_installed; then
+        echo "[ERROR] 插件尚未安装到系统扩展目录，请先运行 install.sh"
+        exit 1
+    fi
+
+    if [[ ! -f "$DISABLED_FLAG" ]]; then
+        echo "reboot now"
+    fi
+
+    mkdir -p "$CFG_DIR" "$DBUS_DIR"
+    show_progress 20 "$DISABLED_FLAG"
+    rm -f "$DISABLED_FLAG"
+    sleep 0.08
+
+    show_progress 55 "$DBUS_SERVICE"
+    cat > "$DBUS_SERVICE" <<'EOF'
+[D-BUS Service]
+Name=org.gnome.NautilusPreviewer
+Exec=/usr/bin/true
+EOF
+    gdbus call --session --dest org.freedesktop.DBus --object-path /org/freedesktop/DBus \
+        --method org.freedesktop.DBus.ReloadConfig >/dev/null 2>&1 || true
+    sleep 0.08
+
+    show_progress 85 "/usr/bin/nautilus (重启应用)"
+    nautilus -q >/dev/null 2>&1 || true
+    sleep 0.08
+
+    show_progress 100 "$DBUS_SERVICE"
+    echo "succeed"
+}
+
+do_close() {
+    if [[ -f "$DISABLED_FLAG" ]]; then
+        echo "already closed"
+        exit 0
+    fi
+
+    mkdir -p "$CFG_DIR"
+    show_progress 25 "$DISABLED_FLAG"
+    touch "$DISABLED_FLAG"
+    sleep 0.08
+
+    show_progress 55 "$DBUS_SERVICE"
+    if [[ -f "$DBUS_SERVICE" ]] && grep -qE 'Exec=(/usr/bin/true|.*nautilus-quickview)' "$DBUS_SERVICE"; then
+        rm -f "$DBUS_SERVICE"
+    fi
+    gdbus call --session --dest org.freedesktop.DBus --object-path /org/freedesktop/DBus \
+        --method org.freedesktop.DBus.ReloadConfig >/dev/null 2>&1 || true
+    sleep 0.08
+
+    show_progress 85 "/usr/bin/nautilus (重启应用)"
+    nautilus -q >/dev/null 2>&1 || true
+    sleep 0.08
+
+    show_progress 100 "$DISABLED_FLAG"
+    echo "succeed"
+}
+
+do_uninstall() {
+    local target_so="/usr/lib/nautilus/extensions-4/$SO_NAME"
+    [[ -f "/usr/lib64/nautilus/extensions-4/$SO_NAME" ]] && target_so="/usr/lib64/nautilus/extensions-4/$SO_NAME"
+
+    if [[ -f "$target_so" ]]; then
+        sudo -v
+    fi
+
+    show_progress 20 "$target_so"
+    if [[ -f "$target_so" ]]; then
+        sudo rm -f "$target_so"
+    fi
+    sleep 0.08
+
+    show_progress 45 "$DBUS_SERVICE"
+    if [[ -f "$DBUS_SERVICE" ]] && grep -qE 'Exec=(/usr/bin/true|.*nautilus-quickview)' "$DBUS_SERVICE"; then
+        rm -f "$DBUS_SERVICE"
+    fi
+    gdbus call --session --dest org.freedesktop.DBus --object-path /org/freedesktop/DBus \
+        --method org.freedesktop.DBus.ReloadConfig >/dev/null 2>&1 || true
+    sleep 0.08
+
+    show_progress 70 "$CFG_DIR"
+    rm -rf "$CFG_DIR"
+    rm -f "$HOME/.local/share/applications/nautilus-quickview.desktop" "$HOME/.local/bin/nautilus-quickview"
+    sleep 0.08
+
+    show_progress 90 "/usr/bin/nautilus (重启应用)"
+    nautilus -q >/dev/null 2>&1 || true
+    sleep 0.08
+
+    show_progress 100 "$BIN_PATH"
+    rm -f "$BIN_PATH"
+    echo "succeed"
+}
+
+case "${1:-}" in
+    ""|-help|--help|-h)
+        print_help
+        ;;
+    -open)
+        do_open
+        ;;
+    -close)
+        do_close
+        ;;
+    -uninstall)
+        do_uninstall
+        ;;
+    *)
+        echo "no code there, press  npp -help for help"
+        exit 1
+        ;;
+esac
