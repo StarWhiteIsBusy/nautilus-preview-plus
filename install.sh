@@ -101,7 +101,7 @@ if ((${#missing_tools[@]} > 0 || ${#missing_pkgs[@]} > 0)); then
         exit 1
     fi
 
-    read -r -p "检测到缺少依赖，是否自动安装缺失的系统依赖？[y/N]: " ans_dep
+    read -r -p "检测到缺少依赖，是否自动安装缺失的系统依赖？[y/N]: " ans_dep </dev/tty
     if [[ "$ans_dep" =~ ^[Yy]$ ]]; then
         install_missing_deps
         check_deps
@@ -121,7 +121,7 @@ if [[ "${1:-}" == "--check-only" ]]; then
 fi
 
 if [[ "${1:-}" != "-y" && "${1:-}" != "--yes" ]]; then
-    read -r -p "是否立即编译并安装 Nautilus Preview Plus？[Y/n]: " ans_inst
+    read -r -p "是否立即编译并安装 Nautilus Preview Plus？[Y/n]: " ans_inst </dev/tty
     if [[ -n "$ans_inst" && ! "$ans_inst" =~ ^[Yy]$ ]]; then
         echo "已取消安装。"
         exit 0

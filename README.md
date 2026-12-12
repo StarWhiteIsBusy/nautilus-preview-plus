@@ -52,7 +52,8 @@ sudo dnf install gcc make pkgconf-pkg-config gtk4-devel libadwaita-devel poppler
 
 ### 一键安装（curl）
 ```bash
-curl -fsSL https://github.com/StarWhiteIsBusy/nautilus-preview-plus/archive/refs/heads/main.tar.gz | tar -xz -C /tmp && bash /tmp/nautilus-preview-plus-main/install.sh
+curl -fsSL https://github.com/StarWhiteIsBusy/nautilus-preview-plus/archive/refs/heads/main.tar.gz -o /tmp/npp.tar.gz
+tar -xzf /tmp/npp.tar.gz -C /tmp && bash /tmp/nautilus-preview-plus-main/install.sh
 ```
 
 ### 终端控制命令 `npp`
