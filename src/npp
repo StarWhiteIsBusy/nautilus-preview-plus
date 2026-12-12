@@ -143,7 +143,7 @@ do_uninstall() {
 
     show_progress 100 "$BIN_PATH"
     rm -f "$BIN_PATH"
-    echo "succeed"
+    echo "卸载完成，感谢使用.Bye!"
 }
 
 case "${1:-}" in

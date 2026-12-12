@@ -165,7 +165,7 @@ show_progress 95 "/usr/bin/nautilus (重启应用)"
 nautilus -q >/dev/null 2>&1 || true
 
 show_progress 100 "$BIN_DIR/npp"
-echo "succeed"
+echo "安装完成，使用愉快. Welcome to Nautilus Preview Plus (npp)"
 
 if [[ ":$PATH:" != *":$BIN_DIR:"* ]]; then
     echo "提示: $BIN_DIR 当前不在 PATH 中，可将 export PATH=\"\$HOME/.local/bin:\$PATH\" 加入 ~/.bashrc 或 ~/.zshrc。"
