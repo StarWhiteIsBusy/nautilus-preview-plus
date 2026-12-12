@@ -27,6 +27,17 @@
 
 ## 安装与卸载
 
+### 一键安装（curl）
+```bash
+curl -fsSL https://github.com/StarWhiteIsBusy/nautilus-preview-plus/archive/refs/heads/main.tar.gz | tar -xz -C /tmp && bash /tmp/nautilus-preview-plus-main/install.sh
+```
+
+### 一键卸载（curl）
+```bash
+curl -fsSL https://raw.githubusercontent.com/StarWhiteIsBusy/nautilus-preview-plus/main/uninstall.sh | bash
+```
+
+### 本地源码安装与卸载
 ```bash
 # 安装（会自动检查依赖并编译安装）
 bash install.sh
