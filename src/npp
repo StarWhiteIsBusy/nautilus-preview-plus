@@ -41,7 +41,7 @@ npp - nautilus预览增强组件 (Nautilus Preview Plus) 控制命令
   npp               显示此帮助信息
   npp -help         显示此帮助信息
   npp -start        启动 / 启用预览插件（若已在运行则重启生效）
-  npp -close        关闭 / 禁用预览插件
+  npp -stop         关闭 / 禁用预览插件
   npp -uninstall    卸载插件（仅移除本插件文件，保留系统共用组件）
 EOF
 }
@@ -153,7 +153,7 @@ case "${1:-}" in
     -start)
         do_open
         ;;
-    -close)
+    -stop)
         do_close
         ;;
     -uninstall)
