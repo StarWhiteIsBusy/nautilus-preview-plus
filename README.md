@@ -61,7 +61,7 @@ curl -fsSL https://github.com/StarWhiteIsBusy/nautilus-preview-plus/archive/refs
 ```bash
 npp               # 显示帮助信息
 npp -help         # 显示帮助信息
-npp -open         # 启动 / 启用预览插件（运行中则提示 reboot now 并重启生效）
+npp -start        # 启动 / 启用预览插件（运行中则提示 reboot now 并重启生效）
 npp -close        # 关闭 / 禁用预览插件（已关闭则提示 already closed）
 npp -uninstall    # 卸载插件（保留所有系统共用组件）
 ```
